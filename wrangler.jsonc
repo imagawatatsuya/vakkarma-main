@@ -20,6 +20,9 @@
       "id": "95ecd331b1284305b24c0c9435d0118f"
     }
   ],
+  "ratelimits": [
+    { "name": "READ_RATE_LIMITER", "namespace_id": "582734916", "simple": { "limit": 300, "period": 60 } }
+  ],
   "observability": {
     "enabled": true
   },
@@ -27,7 +30,10 @@
     "staging": {
       "name": "vakkarma-main-staging",
       "workers_dev": true,
-      "preview_urls": false
+      "preview_urls": false,
+      "ratelimits": [
+        { "name": "READ_RATE_LIMITER", "namespace_id": "917463205", "simple": { "limit": 300, "period": 60 } }
+      ]
     }
   }
 }
