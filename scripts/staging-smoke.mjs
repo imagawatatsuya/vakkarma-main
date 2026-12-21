@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
+import iconv from "iconv-lite";
+
 export function validateStagingOrigin(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("STAGING_ORIGIN が無効です"); }
@@ -60,6 +62,40 @@ export async function runStagingSmoke({ origin, password, fetchImpl = fetch, id 
     expect(html.includes(title) && html.includes(first) && html.includes(reply), "投稿の読み戻し");
     const legacy = await post("/test/bbs.cgi", { subject: "staging-legacy-" + id, MESSAGE: "staging-test", FROM: "staging-test" });
     expect(legacy.status === 200 && new TextDecoder("shift_jis").decode(await legacy.arrayBuffer()).includes("書きこみが終りました。"), "旧形式投稿");
+    const other = await post("/threads", { title: "staging-order-" + id, name: "staging-test", content: "staging-order-first-" + id });
+    expect(other.status === 303 && /^\/threads\/[0-9a-f-]{36}$/.test(other.headers.get("location") ?? ""), "比較用スレッド作成");
+    const subjects = async () => {
+      const response = await request("/senbura/subject.txt");
+      expect(response.status === 200, "スレッド一覧取得");
+      return new TextDecoder("shift_jis").decode(await response.arrayBuffer()).split(/\r?\n/);
+    };
+    const before = await subjects();
+    const position = (lines, name) => lines.findIndex(line => line.includes("<>" + name + " ("));
+    const firstPosition = position(before, title);
+    const otherPosition = position(before, "staging-order-" + id);
+    expect(otherPosition >= 0 && firstPosition > otherPosition, "sage 比較前の順序");
+    const epoch = before[firstPosition].match(/^(\d+)\.dat<>/)?.[1];
+    expect(!!epoch, "dat 番号");
+    const sage = await post(path + "/responses", { name: "staging-test", mail: "sage", content: "staging-sage-" + id });
+    expect(sage.status === 303, "sage 投稿");
+    const after = await subjects();
+    expect(position(after, "staging-order-" + id) >= 0 && position(after, title) > position(after, "staging-order-" + id), "sage で順序を維持");
+    const legacyText = "staging-legacy-reply-" + id + " 日本語";
+    const encoded = Array.from(iconv.encode(legacyText, "shift_jis"), byte => "%" + byte.toString(16).padStart(2, "0")).join("");
+    const legacyReply = await request("/test/bbs.cgi", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "key=" + epoch + "&FROM=staging-test&mail=sage&MESSAGE=" + encoded
+    });
+    expect(legacyReply.status === 200 && new TextDecoder("shift_jis").decode(await legacyReply.arrayBuffer()).includes("書きこみが終りました。"), "旧形式返信");
+    const parallel = Array.from({ length: 4 }, (_, i) => "staging-parallel-" + id + "-" + i);
+    const postedParallel = await Promise.allSettled(parallel.map(content => post(path + "/responses", { name: "staging-test", mail: "sage", content })));
+    expect(postedParallel.every(response => response.status === "fulfilled" && response.value.status === 303), "同時投稿");
+    const dat = await request("/senbura/dat/" + epoch + ".dat");
+    expect(dat.status === 200, "dat 取得");
+    const datText = new TextDecoder("shift_jis").decode(await dat.arrayBuffer());
+    const datLines = datText.split(/\r?\n/);
+    expect([first, reply, "staging-sage-" + id, legacyText, ...parallel].every(text => datLines.filter(line => line.includes(text)).length === 1), "dat 互換性と同時投稿の読み戻し");
   } catch (error) { failure = error; }
   if (csrf) {
     try {
