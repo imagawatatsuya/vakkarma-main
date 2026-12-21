@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { requestRateLimit } from "../../../app/middlewares/requestLimits";
 
+import { getLatest10ThreadsWithResponsesRepository } from "./getLatest10ThreadsWithResposesRepository";
 import { persistNewThread, persistReply } from "./persistConversation";
 
 import type { VakContext } from "../../shared/types/VakContext";
@@ -121,6 +122,25 @@ describe.skipIf(!url)("isolated PostgreSQL security integration", () => {
     }
   });
 
+  it("reads multiple threads with Hyperdrive's disabled type discovery", async () => {
+    const first = make(), second = make();
+    expect((await persistNewThread(context, first.thread, first.response)).isOk()).toBe(true);
+    expect((await persistNewThread(context, second.thread, second.response)).isOk()).toBe(true);
+    const hyperdriveSql = postgres(url!, { max: 1, prepare: true, fetch_types: false });
+    try {
+      const result = await getLatest10ThreadsWithResponsesRepository(
+                {
+          ...context,
+          sql: hyperdriveSql,
+          logger: { debug: vi.fn(), info: vi.fn(), error: vi.fn() } as unknown as VakContext["logger"],
+        },
+        { threadIds: [first.thread.id, second.thread.id] }
+      );
+      expect(result.isOk()).toBe(true);
+      if (result.isOk()) expect(result.value.map(row => row.threadId.val).sort())
+        .toEqual([first.thread.id.val, second.thread.id.val].sort());
+    } finally { await hyperdriveSql.end(); }
+  }, 30000);
   it("serializes replies and rolls back a failed thread creation", async () => {
     const { thread, response } = make();
     expect((await persistNewThread(context, thread, response)).isOk()).toBe(true);

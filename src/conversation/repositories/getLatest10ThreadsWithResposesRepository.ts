@@ -59,7 +59,7 @@ export const getLatest10ThreadsWithResponsesRepository = async (
                 responses
             WHERE
                 thread_id = ANY(
-                    ${threadIdRaw}::uuid[]
+                    string_to_array(${threadIdRaw.join(",")}, ',')::uuid[]
                 )
             GROUP BY
                 thread_id
