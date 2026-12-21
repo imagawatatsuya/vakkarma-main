@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vakkarma-main",
+  "preview_urls": false,
   "main": "./dist/index.js",
   "compatibility_date": "2025-03-21",
   "compatibility_flags": [

@@ -33,6 +33,8 @@ Supabase の公式手順では、ロール、スキーマ、データを分け�
 3. `wrangler.jsonc` の `env.staging` に `hyperdrive` 配列を追加し、`binding` を `HYPERDRIVE`、`id` を作成した設定の ID にします。本番は別の Hyperdrive 設定を作り、トップレベルに同じ形式で登録します。接続パスワードを設定ファイルに書かないでください。
 4. ステージング専用の `JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET` を Worker secrets に設定し、`APP_ORIGIN` にステージングの HTTPS オリジンを設定します。リモート Worker は `HYPERDRIVE` がない場合に接続を拒否します。
 
+本番では `preview_urls=false` を設定します。旧バージョンの公開URLから古い認証処理が呼び出されることを防ぎます。
+
 Cloudflare の設定後は Hyperdrive の TLS モード、CA、キャッシュ無効を管理画面で確認してください。設定 ID は秘密値ではありません。ステージングと本番で異なる ID を使います。ローカルの Wrangler では `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` に合成テスト用の接続先を一時設定できます。この検証では Hyperdrive 自体の TLS とキャッシュは確認できません。
 
 [Hyperdrive の TLS 設定](https://developers.cloudflare.com/hyperdrive/configuration/tls-ssl-certificates-for-hyperdrive/)と[キャッシュ設定](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/)を参照してください。
