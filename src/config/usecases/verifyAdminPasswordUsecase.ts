@@ -32,6 +32,7 @@ export const verifyAdminPasswordUsecase = async (
   }
 
   const storedPassword = configResult.value;
+  if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(storedPassword.val)) return err(new Error("管理者パスワードが未設定です"));
 
   logger.debug({
     operation: "verifyAdminPassword",
@@ -51,5 +52,5 @@ export const verifyAdminPasswordUsecase = async (
     message: "Admin password verified successfully",
   });
 
-  return ok(undefined);
+  return ok(storedPassword.val);
 };

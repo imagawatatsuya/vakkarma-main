@@ -37,7 +37,8 @@ describe("WriteAuthorName", () => {
   it("トリップ付きの名前で作成できること", async () => {
     const result = await createWriteAuthorName(
       "テスト#test123",
-      mockGetDefaultAuthorName
+      mockGetDefaultAuthorName,
+      "test-identity-secret-at-least-32-bytes"
     );
 
     expect(result.isOk()).toBe(true);

@@ -4,11 +4,11 @@ import { createWritePassword } from "./WritePassword";
 
 describe("WritePassword", () => {
   it("正常な値で作成できること", async () => {
-    const result = await createWritePassword("password123");
+    const result = await createWritePassword("password1234");
     expect(result.isOk()).toBe(true);
     if (result.isOk()) {
       expect(result.value._type).toBe("WritePassword");
-      expect(result.value.val).toBe("password123");
+      expect(result.value.val).toBe("password1234");
     }
   });
 

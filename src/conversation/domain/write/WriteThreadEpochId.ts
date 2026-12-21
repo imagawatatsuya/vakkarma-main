@@ -27,7 +27,7 @@ export const createWriteThreadEpochId = (
   }
   // BIGINTを扱うため、数値に変換
   const epochId = Number(value);
-  if (isNaN(epochId)) {
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(epochId) || epochId < 1) {
     return err(new ValidationError("ThreadEpochIdは数値である必要があります"));
   }
   return ok({ _type: "WriteThreadEpochId", val: epochId });

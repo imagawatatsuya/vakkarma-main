@@ -6,13 +6,20 @@ services:
       context: .
       dockerfile: Dockerfile.app
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      - TRUSTED_PROXY_ID=${TRUSTED_PROXY_ID}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - DATABASE_URL=${DOCKER_DATABASE_URL:?required}
+      - TRUSTED_PROXY_ID=${TRUSTED_PROXY_ID:?required}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?required}
+      - RATE_LIMIT_SECRET=${RATE_LIMIT_SECRET:?required}
+      - IDENTITY_SECRET=${IDENTITY_SECRET:?required}
+      - DB_ALLOW_INSECURE_LOCAL=true
+      - APP_ORIGIN=${APP_ORIGIN:?required}
     networks:
       - all_network
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
@@ -24,10 +31,9 @@ services:
       - "traefik.http.middlewares.custom-proxy-id.headers.customrequestheaders.X-Custom-ProxyID=${TRUSTED_PROXY_ID}"
 
   proxy:
-    image: traefik:3.3.4
+    image: traefik:v3.8.3
     ports:
-      - "80:80"
-      - "8080:8080"
+      - "127.0.0.1:80:80"
     command:
       - "--global.checkNewVersion=true"
       - "--global.sendAnonymousUsage=false"
@@ -46,7 +52,7 @@ services:
       - "traefik.enable=true"
 
   db:
-    image: postgres:17.4
+    image: postgres:17
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -65,7 +71,7 @@ services:
   migration:
     image: amacneil/dbmate:latest
     environment:
-      - DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      - DATABASE_URL=${DOCKER_DATABASE_URL:?required}
     volumes:
       - ./db/migrations:/db/migrations
     command: --migrations-dir /db/migrations up

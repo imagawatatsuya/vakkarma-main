@@ -8,6 +8,7 @@ import { defineConfig } from "vite";
 export default defineConfig(({ mode }) => {
   if (mode === "client") {
     return {
+      envPrefix: [],
       build: {
         manifest: true,
         rollupOptions: {
@@ -21,13 +22,14 @@ export default defineConfig(({ mode }) => {
   const build = mode === "workers" ? buildWorkers : buildBun;
 
   return {
+    envPrefix: [],
     ssr: {
       external: ["iconv-lite", "encoding-japanese", "postgres", "pino"],
     },
     server: {
       port: 80,
       // 一般公開
-      host: true,
+      host: "127.0.0.1",
     },
     plugins: [
       honox({

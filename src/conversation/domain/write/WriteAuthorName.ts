@@ -25,7 +25,8 @@ export type WriteAuthorName = {
 export const createWriteAuthorName = async (
   authorName: string | null,
   // 高階関数パターンで、より低レイヤの処理を隠蔽できるようにする
-  getDefaultAuthorName: () => Promise<Result<string, Error>>
+  getDefaultAuthorName: () => Promise<Result<string, Error>>,
+  identitySecret?: string
 ): Promise<Result<WriteAuthorName, ValidationError>> => {
   if (!authorName) {
     const nanashiName = await getDefaultAuthorName();
@@ -47,7 +48,8 @@ export const createWriteAuthorName = async (
 
   if (authorName.includes("#")) {
     const [name, tripKey] = authorName.split("#");
-    const trip = createTrip(tripKey);
+    if (!identitySecret || new TextEncoder().encode(identitySecret).length < 32) return err(new ValidationError("トリップを生成できませんでした"));
+    const trip = createTrip(tripKey, identitySecret);
     return ok({
       _type: "WriteAuthorName",
       val: {

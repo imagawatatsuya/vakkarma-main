@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import { generateWriteHashId, createWriteHashId } from "./WriteHashId";
+import { generateWriteHashId as generateKeyedHashId, createWriteHashId } from "./WriteHashId";
+
+const generateWriteHashId = (ip: string, date: Date) => generateKeyedHashId(ip, date, "test-identity-secret-at-least-32-bytes");
 
 describe("WriteHashId", () => {
   describe("generateWriteHashId", () => {

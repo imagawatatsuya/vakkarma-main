@@ -2,7 +2,6 @@ import { createRoute } from "honox/factory";
 
 import { formatReadAuthorName } from "../../../../src/conversation/domain/read/ReadAuthorName";
 import { isSage } from "../../../../src/conversation/domain/write/WriteMail";
-import { getAllResponsesByThreadIdUsecase } from "../../../../src/conversation/usecases/getAllResponsesByThreadIdUsecase";
 import { getLatestResponsesByThreadIdAndCountUsecase } from "../../../../src/conversation/usecases/getLatestResponsesByThreadIdAndCountUsecase";
 import { getResponseByThreadIdAndResNumRangeUsecase } from "../../../../src/conversation/usecases/getResponseByThreadIdAndResNumRangeUsecase";
 import { getResponseByThreadIdAndResNumUsecase } from "../../../../src/conversation/usecases/getResponseByThreadIdAndResNumUsecase";
@@ -35,8 +34,8 @@ export default createRoute(async (c) => {
     );
   }
 
-  const id = c.req.param("id");
-  const queryString = c.req.param("query");
+  const id = c.req.param("id") ?? "";
+  const queryString = c.req.param("query") ?? "";
 
   logger.debug({
     operation: "threads/[id]/[query]/GET",
@@ -104,19 +103,8 @@ export default createRoute(async (c) => {
       }
     );
   }
-  // 4. 空文字列またはその他 - 全レスを取得
   else {
-    logger.debug({
-      operation: "threads/[id]/[query]/GET",
-      threadId: id,
-      query: queryString,
-      message: "Query format not recognized or empty, fetching all responses",
-    });
-
-    responsesResult = await getAllResponsesByThreadIdUsecase(
-      { sql, logger },
-      { threadIdRaw: id }
-    );
+    return c.text("Invalid query", 400);
   }
 
   if (responsesResult.isErr()) {

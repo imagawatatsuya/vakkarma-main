@@ -29,7 +29,7 @@ export default createRoute(async (c) => {
     );
   }
 
-  const id = c.req.param("id");
+  const id = c.req.param("id") ?? "";
 
   logger.debug({
     operation: "threads/[id]/GET",

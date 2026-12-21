@@ -10,7 +10,7 @@ export default createRoute(async (c) => {
   }
   const threads = await getAllThreadsWithEpochIdUsecase({ sql, logger });
   if (threads.isErr()) {
-    return convertShiftJis(`エラーが発生しました: ${threads.error.message}`);
+    return convertShiftJis(`エラーが発生しました: ${"処理を完了できませんでした。"}`);
   }
 
   let text = "";

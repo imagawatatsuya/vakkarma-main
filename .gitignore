@@ -3,3 +3,10 @@ dist
 .wrangler
 .dev.vars
 .hono
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Generated repository snapshot
+/repomix-output.xml

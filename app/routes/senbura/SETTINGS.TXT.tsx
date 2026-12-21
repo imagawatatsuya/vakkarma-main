@@ -10,7 +10,7 @@ export default createRoute(async (c) => {
   }
   const config = await getBoardConfigUsecase({ sql, logger });
   if (config.isErr()) {
-    return convertShiftJis(`エラーが発生しました: ${config.error.message}`);
+    return convertShiftJis(`エラーが発生しました: ${"処理を完了できませんでした。"}`);
   }
 
   const boardName = config.value.boardName;

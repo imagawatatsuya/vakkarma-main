@@ -2,6 +2,7 @@ import { createRoute } from "honox/factory";
 
 import { postResponseByThreadIdUsecase } from "../../../../src/conversation/usecases/postResponseByThreadIdUsecase";
 import { ErrorMessage } from "../../../components/ErrorMessage";
+import { getIdentitySecret } from "../../../security/identity";
 import { getIpAddress } from "../../../utils/getIpAddress";
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -57,7 +58,6 @@ export const POST = createRoute(async (c) => {
   logger.debug({
     operation: "threads/[id]/responses/POST",
     threadId: id,
-    ipAddress: ipAddressRaw,
     message: "IP address extracted for response creation",
   });
 
@@ -70,7 +70,7 @@ export const POST = createRoute(async (c) => {
   });
 
   const responseResult = await postResponseByThreadIdUsecase(
-    { sql, logger },
+    { sql, logger, identitySecret: getIdentitySecret(c) },
     {
       threadIdRaw: id,
       authorNameRaw: name,

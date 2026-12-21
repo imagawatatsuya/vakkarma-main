@@ -48,6 +48,7 @@ export const getAllThreadsRepository = async ({
               t.title
           ORDER BY
               t.updated_at DESC
+          LIMIT 1000
       `;
 
     if (!result || result.length === 0) {

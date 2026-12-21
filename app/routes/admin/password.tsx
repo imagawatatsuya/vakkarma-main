@@ -45,6 +45,7 @@ export default createRoute(async (c) => {
           パスワード変更
         </h1>
         <form method="post" action="/admin/password" className="w-full">
+          <input type="hidden" name="csrf" value={c.var.adminCsrf} />
           <div className="flex flex-col gap-4">
             <div className="flex flex-col">
               <label

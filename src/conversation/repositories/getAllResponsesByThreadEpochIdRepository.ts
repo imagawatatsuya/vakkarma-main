@@ -1,7 +1,7 @@
 import { ok, err } from "neverthrow";
 import { Result } from "neverthrow";
 
-import { DatabaseError, DataNotFoundError } from "../../shared/types/Error";
+import { DatabaseError, DataNotFoundError, ValidationError } from "../../shared/types/Error";
 import { createReadAuthorName } from "../domain/read/ReadAuthorName";
 import { createReadHashId } from "../domain/read/ReadHashId";
 import { createReadMail } from "../domain/read/ReadMail";
@@ -20,7 +20,6 @@ import {
   type ReadThreadWithResponses,
 } from "../domain/read/ReadThreadWithResponses";
 
-import type { ValidationError } from "../../shared/types/Error";
 import type { VakContext } from "../../shared/types/VakContext";
 import type { WriteThreadEpochId } from "../domain/write/WriteThreadEpochId";
 
@@ -84,8 +83,10 @@ export const getAllResponsesByThreadEpochIdRepository = async (
       ON rc.thread_id = r.thread_id
     WHERE t.epoch_id = ${threadEpochId.val}
     ORDER BY r.response_number
+    LIMIT 1001
     `;
 
+    if (result.length > 1000) return err(new ValidationError("取得範囲は1000件以内にしてください"));
     if (!result || result.length === 0) {
       logger.info({
         operation: "getAllResponsesByThreadEpochId",

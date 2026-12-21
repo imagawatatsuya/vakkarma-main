@@ -1,4 +1,5 @@
-import { env } from "hono/adapter";
+import { randomUUID } from "node:crypto";
+
 import { setCookie } from "hono/cookie";
 import { sign } from "hono/jwt";
 import { createRoute } from "honox/factory";
@@ -6,6 +7,7 @@ import { createRoute } from "honox/factory";
 import { verifyAdminPasswordUsecase } from "../../../src/config/usecases/verifyAdminPasswordUsecase";
 import { ValidationError } from "../../../src/shared/types/Error";
 import { ErrorMessage } from "../../components/ErrorMessage";
+import { getSessionSecret, sessionFingerprint } from "../../security/adminSession";
 
 // GET: Render the admin login fors
 export default createRoute(async (c) => {
@@ -58,19 +60,12 @@ export const POST = createRoute(async (c) => {
     );
   }
 
-  // Get secret key for JWT creation from environment
-  const secret =
-    env<{ JWT_SECRET_KEY?: string }>(c).JWT_SECRET_KEY ||
-    import.meta.env.VITE_JWT_SECRET_KEY;
-  if (!secret) {
-    return c.render(
-      <ErrorMessage error={new Error("JWT_SECRET_KEYが設定されていません。")} />
-    );
-  }
+  const secret = getSessionSecret(c);
+  if (!secret) return c.text("Service Unavailable", 503);
 
   const body = await c.req.parseBody();
   const inputPassword = body.adminPassword;
-  if (typeof inputPassword !== "string") {
+  if (typeof inputPassword !== "string" || new TextEncoder().encode(inputPassword).length > 72) {
     return c.render(
       <ErrorMessage error={new ValidationError("パスワードがありません")} />
     );
@@ -81,16 +76,18 @@ export const POST = createRoute(async (c) => {
     inputPassword
   );
   if (result.isErr()) {
-    return c.render(<ErrorMessage error={result.error} />);
+    return c.render(<ErrorMessage error={new Error("パスワードを確認してください")} />);
   }
 
   const exp = Math.floor(Date.now() / 1000) + 60 * 60;
-  const jwtPayload = { exp };
+  const jwtPayload = { exp, iss: "vakkarma", aud: "admin", csrf: randomUUID(), session: sessionFingerprint(secret, result.value) };
   const token = await sign(jwtPayload, secret);
 
   // Set token as an HTTP-only cookie
   setCookie(c, "jwt", token, {
     httpOnly: true,
+    secure: new URL(c.req.url).protocol === "https:" || !["localhost", "127.0.0.1"].includes(new URL(c.req.url).hostname),
+    sameSite: "Strict",
     maxAge: 60 * 60,
     path: "/admin",
   });
