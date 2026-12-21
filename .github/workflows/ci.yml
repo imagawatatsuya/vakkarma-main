@@ -44,5 +44,6 @@ jobs:
       - run: pnpm test
       - run: pnpm run build:bun
       - run: pnpm run build:workers
+      - run: pnpm exec wrangler deploy --env staging --dry-run --outdir "$RUNNER_TEMP/vakkarma-staging-dry-run"
       - run: pnpm audit --audit-level high
       - run: docker build --file Dockerfile.app --tag vakkarma-ci .

@@ -3,11 +3,20 @@
   "name": "vakkarma-main",
   "main": "./dist/index.js",
   "compatibility_date": "2025-03-21",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./dist"
   },
   "observability": {
     "enabled": true
+  },
+  "env": {
+    "staging": {
+      "name": "vakkarma-main-staging",
+      "workers_dev": true,
+      "preview_urls": false
+    }
   }
 }

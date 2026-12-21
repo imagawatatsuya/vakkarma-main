@@ -9,16 +9,23 @@
 5. 旧環境変数と公開履歴を点検し、漏えいした実値は交換します。JWT鍵の交換で管理者は再ログインが必要です。識別子鍵の交換で同じIPの日次IDと新規トリップが変わります。既存投稿の値は保持されます。
 6. 本番の `DATABASE_URL` は TLS 証明書検証を有効にし、接続ロールを確認します。権限はアプリの投稿・設定操作と `app_security.rate_limits` の SELECT/INSERT/UPDATE/DELETE に限定します。マイグレーションは別の所有者ロールで実行します。
 
+### 既存DBの事前確認
+
+既存の VakKarma DB では、所有者権限で `ops/supabase/preflight.sql` を実行します。結果は列権限、RLS、公開ビュー、孤立投稿の有無を示します。投稿本文やパスワードは出力しません。孤立投稿の確認は全表を読む場合があるため、負荷の低い時間に実行してください。
+
+`dbmate_history_exists` が true の場合は `SELECT version FROM public.schema_migrations ORDER BY version;` で適用済みバージョンを確認します。既存テーブルがあるのに初期マイグレーションの履歴がない場合は移行を停止し、実際のスキーマと履歴を照合してください。履歴を推測で追加しないでください。
+
+Supabase のバックアップが利用できない場合は、接続先を確認して `pg_dump` で対象テーブルのスキーマとデータを暗号化された保管先へ退避し、隔離DBで復元を試します。権限とポリシーも保存してください。復元を確認するまで本番の変更に進みません。
+
+### Cloudflare ステージング
+
+`wrangler.jsonc` の `staging` は本番と異なる Worker 名を使います。専用の隔離DBを用意し、本番の接続URLや秘密鍵を流用しないでください。Cloudflare のログインと対象アカウントを確認し、`--env staging` を付けてステージング専用の `DATABASE_URL`、`JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET`、`APP_ORIGIN` を設定します。ステージングのURLと接続先を確認してから `pnpm run build:workers`、`pnpm exec wrangler deploy --env staging --dry-run` を実行します。実配置は専用DBの移行後に `pnpm exec wrangler deploy --env staging` で行います。
+
 ## ステージングでの適用
 
 1. `pnpm install --frozen-lockfile`、`pnpm run typecheck`、`pnpm run lint`、`pnpm test`、`pnpm run build:workers` を実行します。DB統合テストには専用のローカル `TEST_DATABASE_URL` が必要です。CIでは一時PostgreSQLを使用します。
 2. DBマイグレーションを確認し、`pnpm run migrateup` を対象ステージングDBに対して実行します。接続先を必ず確認してください。新しいアプリはレート制限テーブルがない場合に投稿とログインを503で停止します。
-移行用ロールでマイグレーションを実行した後、アプリ接続ロールに必要な権限を付与します。以下の app_role は実際の専用ロール名に置き換えてください。匿名・認証済みの公開ロールには付与しません。
-
-```sql
-GRANT USAGE ON SCHEMA app_security TO app_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON app_security.rate_limits TO app_role;
-```
+移行用ロールでマイグレーションを実行した後、専用の非特権 LOGIN ロールを用意します。パスワードは安全な経路で設定してください。`ops/supabase/configure-app-role.sql` の `vakkarma_app` をそのロール名に置き換えて所有者として一度実行します。既存ロールの権限とポリシーを確認し、匿名・認証済みロールには付与しません。このSQLはRLS用ポリシーと必要なSQL権限を設定します。既存ポリシーと名前が衝突した場合は停止します。
 
 3. 新しいWorkerをステージングに配置し、ログイン、設定変更、ログアウト、通常投稿、2chMate形式の投稿、sage、dat取得、同時投稿を確認します。管理者の旧セッションは無効になります。
 4. Cloudflareのアクセス制限を設定し、閲覧の大量アクセスも制御します。まず管理者ログインのPOSTをIP単位で毎分5回、投稿を毎分20回程度から検討し、共有回線の影響を監視します。DBのレート制限はPOSTを対象にし、IP単位の固定1分窓です。複数IPによる攻撃にはエッジ側の制限も必要です。期限切れレート記録は低頻度で削除します。
