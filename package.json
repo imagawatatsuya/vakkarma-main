@@ -8,11 +8,12 @@
     "preview": "wrangler dev",
     "deploy:workers": "pnpm run build:workers && wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint app src vite.config.ts eslint.config.ts scripts/check-secrets.mjs scripts/set-admin-password.mjs",
+    "lint": "eslint app src vite.config.ts eslint.config.ts scripts/check-secrets.mjs scripts/set-admin-password.mjs scripts/staging-smoke.mjs scripts/staging-smoke.test.mjs",
     "migrateup": "dbmate up",
     "migratedown": "dbmate down",
     "test": "vitest run",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "check:staging": "node scripts/staging-smoke.mjs",
     "admin:password": "node --env-file-if-exists=.env scripts/set-admin-password.mjs"
   },
   "private": true,

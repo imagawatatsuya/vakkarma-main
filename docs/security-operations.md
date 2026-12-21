@@ -31,6 +31,16 @@ Supabase のバックアップが利用できない場合は、接続先を確�
 4. Cloudflareのアクセス制限を設定し、閲覧の大量アクセスも制御します。まず管理者ログインのPOSTをIP単位で毎分5回、投稿を毎分20回程度から検討し、共有回線の影響を監視します。DBのレート制限はPOSTを対象にし、IP単位の固定1分窓です。複数IPによる攻撃にはエッジ側の制限も必要です。期限切れレート記録は低頻度で削除します。
 5. ブラウザーのCSP違反を確認します。問題がなければ `ENFORCE_CSP=true` を設定します。初期状態では Report-Only です。
 
+### ステージングの動作確認
+
+専用DBに接続したステージング Worker の URL を `STAGING_ORIGIN` に設定します。管理者パスワードは秘密値管理ツールから、実行プロセスの `STAGING_ADMIN_PASSWORD` に一時的に渡してください。値をGitやコマンド履歴に残さないでください。
+
+```powershell
+pnpm run check:staging --allow-staging-writes
+```
+
+このコマンドは `vakkarma-main-staging.papehiko.workers.dev` にだけ接続します。別アカウントを使う場合は接続先を独立に確認し、検証コードの許可先を変更してください。ログインとCSRF拒否、スレッド作成、返信、読み戻し、旧形式投稿、ログアウトを確認します。ステージングにテスト投稿を作成します。実行後は環境変数からパスワードを取り除いてください。
+
 ## Supabase Data API の権限縮小
 
 `ops/supabase/lockdown-public-api.sql` は手動適用用です。自動マイグレーションには含めていません。公開API利用者への影響を確認してから適用します。
