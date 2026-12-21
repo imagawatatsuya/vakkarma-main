@@ -35,6 +35,8 @@ Supabase の公式手順では、ロール、スキーマ、データを分け�
 
 本番では `preview_urls=false` を設定します。旧バージョンの公開URLから古い認証処理が呼び出されることを防ぎます。
 
+静的アセットは public/.assetsignore で ssets、onts、avicon.svg のみに限定します。ビルド後に /index.js と /.vite/manifest.json が公開されていないことを確認してください。
+
 Cloudflare の設定後は Hyperdrive の TLS モード、CA、キャッシュ無効を管理画面で確認してください。設定 ID は秘密値ではありません。ステージングと本番で異なる ID を使います。ローカルの Wrangler では `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` に合成テスト用の接続先を一時設定できます。この検証では Hyperdrive 自体の TLS とキャッシュは確認できません。
 
 [Hyperdrive の TLS 設定](https://developers.cloudflare.com/hyperdrive/configuration/tls-ssl-certificates-for-hyperdrive/)と[キャッシュ設定](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/)を参照してください。
@@ -47,7 +49,7 @@ Cloudflare の設定後は Hyperdrive の TLS モード、CA、キャッシュ�
 移行用ロールでマイグレーションを実行した後、専用の非特権 LOGIN ロールを用意します。パスワードは安全な経路で設定してください。`ops/supabase/configure-app-role.sql` の `vakkarma_app` をそのロール名に置き換えて所有者として一度実行します。既存ロールの権限とポリシーを確認し、匿名・認証済みロールには付与しません。このSQLはRLS用ポリシーと必要なSQL権限を設定します。既存ポリシーと名前が衝突した場合は停止します。
 
 3. 新しいWorkerをステージングに配置し、ログイン、設定変更、ログアウト、通常投稿、2chMate形式の投稿、sage、dat取得、同時投稿を確認します。管理者の旧セッションは無効になります。
-4. Cloudflareのアクセス制限を設定し、閲覧の大量アクセスも制御します。まず管理者ログインのPOSTをIP単位で毎分5回、投稿を毎分20回程度から検討し、共有回線の影響を監視します。DBのレート制限はPOSTを対象にし、IP単位の固定1分窓です。複数IPによる攻撃にはエッジ側の制限も必要です。期限切れレート記録は低頻度で削除します。
+4. 本番は Worker の Rate Limiting バインディングで GET と HEAD を IP ごとに毎分300回を目安に制限します。Cloudflare の拠点ごとの概算値なので、共有回線の影響を監視してください。POST は DB で IP ごとの固定1分窓を使い、管理者ログイン5回、投稿20回に制限します。複数IPによる攻撃には追加の対策が必要です。期限切れレート記録は低頻度で削除します。
 5. ブラウザーのCSP違反を確認します。本番では `ENFORCE_CSP=true` で強制します。新しい環境では Report-Only で確認してから有効にしてください。
 
 ### ステージングの動作確認

@@ -6,6 +6,7 @@ import {
   dbClientMiddlewareConditional,
   type DbClient,
 } from "../middlewares/dbInitializeMiddleware";
+import { readRateLimit } from "../middlewares/readRateLimit";
 import { requestSizeLimit, requestRateLimit } from "../middlewares/requestLimits";
 import { securityHeaders } from "../middlewares/securityHeaders";
 
@@ -17,6 +18,7 @@ export default createRoute(
     },
   }),
   securityHeaders(),
+  readRateLimit(),
   requestSizeLimit(),
   csrf(),
   dbClientMiddlewareConditional({
