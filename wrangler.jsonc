@@ -9,6 +9,15 @@
   "assets": {
     "directory": "./dist"
   },
+  "vars": {
+    "APP_ORIGIN": "https://vakkarma-main.papehiko.workers.dev"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "95ecd331b1284305b24c0c9435d0118f"
+    }
+  ],
   "observability": {
     "enabled": true
   },
