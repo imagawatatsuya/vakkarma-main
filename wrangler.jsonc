@@ -11,7 +11,8 @@
     "directory": "./dist"
   },
   "vars": {
-    "APP_ORIGIN": "https://vakkarma-main.papehiko.workers.dev"
+    "APP_ORIGIN": "https://vakkarma-main.papehiko.workers.dev",
+    "ENFORCE_CSP": "true"
   },
   "hyperdrive": [
     {
