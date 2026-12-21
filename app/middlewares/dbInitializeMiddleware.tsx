@@ -1,28 +1,29 @@
 import { env, getRuntimeKey } from "hono/adapter";
 import postgres from "postgres";
 
+import { resolveDatabaseConnection, type DatabaseBindings } from "../../src/shared/database/connection";
+
 import type { MiddlewareHandler } from "hono";
 
 export type DbClient = postgres.Sql;
+
 type DbEnv<K extends string> = { Variables: { [key in K]: DbClient } };
 let shared: DbClient | undefined;
 
 export const dbClientMiddlewareConditional = <K extends string>(options: {
   contextKey: K;
-  envKey: string;
 }): MiddlewareHandler<DbEnv<K>> => async (c, next) => {
-  const url = env<Record<string, string | undefined>>(c)[options.envKey];
-  if (!url) return c.text("Service Unavailable", 503);
   const worker = getRuntimeKey() === "workerd";
   let client: DbClient;
   try {
-    const parsed = new URL(url);
-    if (!["postgres:", "postgresql:"].includes(parsed.protocol)) throw new Error("Invalid database URL");
-    const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname) ||
-      (parsed.hostname === "db" && env<{ DB_ALLOW_INSECURE_LOCAL?: string }>(c).DB_ALLOW_INSECURE_LOCAL === "true");
-    const createClient = () => postgres(url, {
-      max: worker ? 1 : 10, prepare: false, connect_timeout: 10,
-      ...(local ? {} : { ssl: "verify-full" as const }),
+    const connection = resolveDatabaseConnection(env<DatabaseBindings>(c), worker);
+    const createClient = () => postgres(connection.url, {
+      max: worker ? 1 : 10,
+      // Hyperdrive requires prepared statements for reliable transaction pooling.
+      prepare: connection.hyperdrive,
+      connect_timeout: 10,
+      ...(connection.hyperdrive ? { fetch_types: false } :
+        connection.local ? {} : { ssl: "verify-full" as const }),
     });
     client = worker ? createClient() : (shared ??= createClient());
   } catch {

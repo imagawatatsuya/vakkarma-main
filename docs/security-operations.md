@@ -7,7 +7,7 @@
 3. `JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET` に、それぞれ独立した暗号学的乱数を32バイト以上設定します。Cloudflareでは Worker secrets を使用します。ローカルは `.env.example` を参考に `DATABASE_URL` を設定します。実値はコミットしません。
 4. プロキシを利用する場合は、ブラウザーから見えるHTTPSのオリジンを `APP_ORIGIN` に設定します。内部HTTPのURLや転送ヘッダーは信頼しません。
 5. 旧環境変数と公開履歴を点検し、漏えいした実値は交換します。JWT鍵の交換で管理者は再ログインが必要です。識別子鍵の交換で同じIPの日次IDと新規トリップが変わります。既存投稿の値は保持されます。
-6. 本番の `DATABASE_URL` は TLS 証明書検証を有効にし、接続ロールを確認します。権限はアプリの投稿・設定操作と `app_security.rate_limits` の SELECT/INSERT/UPDATE/DELETE に限定します。マイグレーションは別の所有者ロールで実行します。
+6. 本番 Worker は Hyperdrive 経由で接続します。Hyperdrive の TLS を verify-full に設定し、Supabase の公式 CA と接続ロールを確認します。権限はアプリの投稿・設定操作と `app_security.rate_limits` の SELECT/INSERT/UPDATE/DELETE に限定します。マイグレーションは別の所有者ロールで実行します。
 
 ### 既存DBの事前確認
 
@@ -19,13 +19,24 @@ Supabase のバックアップが利用できない場合は、接続先を確�
 
 Supabase Free では定期バックアップを利用できません。プロジェクトの Connect から Direct connection を取得します。IPv6 接続が使えない場合は Session pooler の 5432 番を選びます。DBパスワードは秘密値管理ツールから渡し、コマンド履歴やGitに残さないでください。接続時は証明書を検証します。
 
+Node.js から Supabase に直接接続する管理者設定ツールでは、公式 CA のファイルパスを `NODE_EXTRA_CA_CERTS` に設定してからプロセスを起動します。`pg_dump` では `PGSSLMODE=verify-full` と `PGSSLROOTCERT` を指定します。接続検証を無効にしないでください。
 Supabase の公式手順では、ロール、スキーマ、データを分けて保存します。dbmate の履歴や公開権限も退避対象に含めてください。DBバックアップには Storage の実ファイル、プロジェクト設定、APIキーは含まれません。必要なものは別途安全に保管します。復元時は専用ロールのパスワードも再設定します。
 
 [Supabase のバックアップと復元手順](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)を参照してください。
 
 ### Cloudflare ステージング
 
-`wrangler.jsonc` の `staging` は本番と異なる Worker 名を使います。専用の隔離DBを用意し、本番の接続URLや秘密鍵を流用しないでください。Cloudflare のログインと対象アカウントを確認し、`--env staging` を付けてステージング専用の `DATABASE_URL`、`JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET`、`APP_ORIGIN` を設定します。ステージングのURLと接続先を確認してから `pnpm run build:workers`、`pnpm exec wrangler deploy --env staging --dry-run` を実行します。実配置は専用DBの移行後に `pnpm exec wrangler deploy --env staging` で行います。
+`wrangler.jsonc` の `staging` は本番と異なる Worker 名を使います。専用の隔離DBを用意し、本番の接続URLや秘密鍵を流用しないでください。Cloudflare のログインと対象アカウントを確認します。
+
+1. Supabase の Database Settings から公式 CA 証明書を取得します。
+2. Cloudflare の Hyperdrive でステージング専用の設定を作成します。専用の非特権ロールを使い、証明書を登録して TLS を `verify-full` に設定します。クエリキャッシュは無効にします。認証や投稿直後の読み取りに古い結果を使わないためです。
+3. `wrangler.jsonc` の `env.staging` に `hyperdrive` 配列を追加し、`binding` を `HYPERDRIVE`、`id` を作成した設定の ID にします。本番は別の Hyperdrive 設定を作り、トップレベルに同じ形式で登録します。接続パスワードを設定ファイルに書かないでください。
+4. ステージング専用の `JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET` を Worker secrets に設定し、`APP_ORIGIN` にステージングの HTTPS オリジンを設定します。リモート Worker は `HYPERDRIVE` がない場合に接続を拒否します。
+
+Cloudflare の設定後は Hyperdrive の TLS モード、CA、キャッシュ無効を管理画面で確認してください。設定 ID は秘密値ではありません。ステージングと本番で異なる ID を使います。ローカルの Wrangler では `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` に合成テスト用の接続先を一時設定できます。この検証では Hyperdrive 自体の TLS とキャッシュは確認できません。
+
+[Hyperdrive の TLS 設定](https://developers.cloudflare.com/hyperdrive/configuration/tls-ssl-certificates-for-hyperdrive/)と[キャッシュ設定](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/)を参照してください。
+ステージングの URL と接続先を確認してから、`pnpm run build:workers`、`pnpm exec wrangler deploy --env staging --dry-run` を実行します。実配置は専用DBの移行後に `pnpm exec wrangler deploy --env staging` で行います。
 
 ## ステージングでの適用
 

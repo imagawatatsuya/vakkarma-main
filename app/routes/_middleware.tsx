@@ -20,7 +20,6 @@ export default createRoute(
   requestSizeLimit(),
   csrf(),
   dbClientMiddlewareConditional({
-    envKey: "DATABASE_URL",
     contextKey: "sql",
   }),
   requestRateLimit()
