@@ -29,7 +29,7 @@ Supabase の公式手順では、ロール、スキーマ、データを分け�
 `wrangler.jsonc` の `staging` は本番と異なる Worker 名を使います。専用の隔離DBを用意し、本番の接続URLや秘密鍵を流用しないでください。Cloudflare のログインと対象アカウントを確認します。
 
 1. Supabase の Database Settings から公式 CA 証明書を取得します。
-2. Cloudflare の Hyperdrive でステージング専用の設定を作成します。専用の非特権ロールを使い、証明書を登録して TLS を `verify-full` に設定します。クエリキャッシュは無効にします。認証や投稿直後の読み取りに古い結果を使わないためです。
+2. Cloudflare の Hyperdrive でステージング専用の設定を作成します。専用の非特権ロールを使い、証明書を登録し、Hyperdrive 用に有効化してから TLS を `verify-full` に設定します。クエリキャッシュは無効にします。認証や投稿直後の読み取りに古い結果を使わないためです。
 3. `wrangler.jsonc` の `env.staging` に `hyperdrive` 配列を追加し、`binding` を `HYPERDRIVE`、`id` を作成した設定の ID にします。本番は別の Hyperdrive 設定を作り、トップレベルに同じ形式で登録します。接続パスワードを設定ファイルに書かないでください。
 4. ステージング専用の `JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET` を Worker secrets に設定し、`APP_ORIGIN` にステージングの HTTPS オリジンを設定します。リモート Worker は `HYPERDRIVE` がない場合に接続を拒否します。
 
