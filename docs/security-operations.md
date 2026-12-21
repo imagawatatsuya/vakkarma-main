@@ -17,6 +17,12 @@
 
 Supabase のバックアップが利用できない場合は、接続先を確認して `pg_dump` で対象テーブルのスキーマとデータを暗号化された保管先へ退避し、隔離DBで復元を試します。権限とポリシーも保存してください。復元を確認するまで本番の変更に進みません。
 
+Supabase Free では定期バックアップを利用できません。プロジェクトの Connect から Direct connection を取得します。IPv6 接続が使えない場合は Session pooler の 5432 番を選びます。DBパスワードは秘密値管理ツールから渡し、コマンド履歴やGitに残さないでください。接続時は証明書を検証します。
+
+Supabase の公式手順では、ロール、スキーマ、データを分けて保存します。dbmate の履歴や公開権限も退避対象に含めてください。DBバックアップには Storage の実ファイル、プロジェクト設定、APIキーは含まれません。必要なものは別途安全に保管します。復元時は専用ロールのパスワードも再設定します。
+
+[Supabase のバックアップと復元手順](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)を参照してください。
+
 ### Cloudflare ステージング
 
 `wrangler.jsonc` の `staging` は本番と異なる Worker 名を使います。専用の隔離DBを用意し、本番の接続URLや秘密鍵を流用しないでください。Cloudflare のログインと対象アカウントを確認し、`--env staging` を付けてステージング専用の `DATABASE_URL`、`JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET`、`APP_ORIGIN` を設定します。ステージングのURLと接続先を確認してから `pnpm run build:workers`、`pnpm exec wrangler deploy --env staging --dry-run` を実行します。実配置は専用DBの移行後に `pnpm exec wrangler deploy --env staging` で行います。
