@@ -2,47 +2,47 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    types:
-      - opened
-      - synchronize
-  workflow_dispatch: null
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true # PRの場合、最新のコミットのみを実行する方が効率的 (mainへのpushではfalseが良い場合も)
+  cancel-in-progress: true
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: vakkarma_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/vakkarma_test
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      # Node.jsとpnpmのセットアップを削除し、Bunの公式セットアップアクションを使用
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        # with:
-        #   bun-version: latest # 特定のバージョンが必要な場合は指定 (例: '1.1.8')
-        # oven-sh/setup-bun は自動でBunのキャッシュを設定します
-
-      - name: Install dependencies
-        run: bun install
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Test
-        run: bun test
-
-      - name: Build Bun
-        run: bun run build:bun
-
-      - name: Build Workers
-        run: bun run build:workers
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:secrets
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm test
+      - run: pnpm run build:bun
+      - run: pnpm run build:workers
+      - run: pnpm audit --audit-level high
+      - run: docker build --file Dockerfile.app --tag vakkarma-ci .

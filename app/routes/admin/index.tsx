@@ -148,6 +148,7 @@ export default createRoute(async (c) => {
         <h1 className="text-2xl font-bold text-gray-800 mb-6">管理者画面</h1>
         <h2 className="text-xl font-semibold text-gray-700 mb-4">設定</h2>
         <form method="post" action="/admin" className="w-full">
+          <input type="hidden" name="csrf" value={c.var.adminCsrf} />
           <div className="flex flex-col gap-4">
             <div className="flex flex-col">
               <label
@@ -223,6 +224,10 @@ export default createRoute(async (c) => {
               パスワード変更
             </a>
           </div>
+        </form>
+        <form method="post" action="/admin/logout" className="mt-4">
+          <input type="hidden" name="csrf" value={c.var.adminCsrf} />
+          <button type="submit" className="text-blue-500 underline">ログアウト</button>
         </form>
       </section>
     </main>

@@ -1,5 +1,5 @@
 # reference: https://pnpm.io/ja/docker
-FROM node:lts AS base
+FROM node:22 AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
@@ -14,12 +14,14 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm run build:bun
 
 # 実行ステージ
-FROM oven/bun:1.2.4
+FROM oven/bun:1.5.0
 
 WORKDIR /dist
 
 # ビルドステージから必要なファイルだけコピー
 COPY --from=build /app/dist /dist
+COPY --from=prod-deps /app/node_modules /dist/node_modules
+COPY --from=build /app/scripts/set-admin-password.mjs /dist/scripts/set-admin-password.mjs
 
 # アプリケーションの実行
 CMD ["./index.js"]

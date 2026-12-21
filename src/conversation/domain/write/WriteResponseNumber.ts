@@ -9,7 +9,7 @@ export type WriteResponseNumber = {
 export const createWriteResponseNumber = (
   value: number
 ): Result<WriteResponseNumber, ValidationError> => {
-  if (value < 1) {
+  if (!Number.isSafeInteger(value) || value < 1) {
     return err(new ValidationError("レス番号は1以上です"));
   }
 

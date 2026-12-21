@@ -5,13 +5,12 @@ import { getMaxContentLengthRepository } from "../../config/repositories/getMaxC
 import { type ReadThreadId } from "../domain/read/ReadThreadId";
 import { createWriteAuthorName } from "../domain/write/WriteAuthorName";
 import { generateWriteHashId } from "../domain/write/WriteHashId";
-import { createWriteMail, isSage } from "../domain/write/WriteMail";
+import { createWriteMail } from "../domain/write/WriteMail";
 import { generateCurrentPostedAt } from "../domain/write/WritePostedAt";
 import { createWriteResponse } from "../domain/write/WriteResponse";
 import { createWriteResponseContent } from "../domain/write/WriteResponseContent";
 import { createWriteThreadId } from "../domain/write/WriteThreadId";
-import { createResponseByThreadIdRepository } from "../repositories/createResponseByThreadIdRepository";
-import { updateThreadUpdatedAtRepository } from "../repositories/updateThreadUpdatedAtRepository";
+import { persistReply } from "../repositories/persistConversation";
 
 import type { VakContext } from "../../shared/types/VakContext";
 import type { ReadResponseNumber } from "../domain/read/ReadResponseNumber";
@@ -71,7 +70,6 @@ export const postResponseByThreadIdUsecase = async (
   // ユーザ名を生成
   logger.debug({
     operation: "postResponseByThreadId",
-    authorName: authorNameRaw,
     message: "Processing author name",
   });
 
@@ -95,13 +93,13 @@ export const postResponseByThreadIdUsecase = async (
         return err(nanashiNameResult.error);
       }
       return ok(nanashiNameResult.value.val);
-    }
+    },
+    vakContext.identitySecret
   );
   if (authorNameResult.isErr()) {
     logger.error({
       operation: "postResponseByThreadId",
       error: authorNameResult.error,
-      authorName: authorNameRaw,
       message: "Invalid author name format",
     });
     return err(authorNameResult.error);
@@ -110,7 +108,6 @@ export const postResponseByThreadIdUsecase = async (
   // メール生成
   logger.debug({
     operation: "postResponseByThreadId",
-    mail: mailRaw,
     message: "Validating mail address",
   });
 
@@ -119,7 +116,6 @@ export const postResponseByThreadIdUsecase = async (
     logger.error({
       operation: "postResponseByThreadId",
       error: mailResult.error,
-      mail: mailRaw,
       message: "Invalid mail format",
     });
     return err(mailResult.error);
@@ -171,7 +167,7 @@ export const postResponseByThreadIdUsecase = async (
     message: "Generating hash ID",
   });
 
-  const hashId = generateWriteHashId(ipAddressRaw, postedAt.val);
+  const hashId = generateWriteHashId(ipAddressRaw, postedAt.val, vakContext.identitySecret);
   if (hashId.isErr()) {
     logger.error({
       operation: "postResponseByThreadId",
@@ -206,68 +202,5 @@ export const postResponseByThreadIdUsecase = async (
     return err(response.error);
   }
 
-  // 最後に永続化
-  logger.debug({
-    operation: "postResponseByThreadId",
-    threadId: threadIdRaw,
-    message: "Persisting response to database",
-  });
-
-  const responseResult = await createResponseByThreadIdRepository(
-    vakContext,
-    response.value
-  );
-  if (responseResult.isErr()) {
-    logger.error({
-      operation: "postResponseByThreadId",
-      error: responseResult.error,
-      threadId: threadIdRaw,
-      message: "Failed to persist response to database",
-    });
-    return err(responseResult.error);
-  }
-
-  const { threadId, responseNumber } = responseResult.value;
-
-  // また、スレッドのupdated_atも更新する必要がある
-  // メールが'sage'でない場合のみ
-  if (!isSage(mailResult.value)) {
-    logger.debug({
-      operation: "postResponseByThreadId",
-      threadId: threadIdRaw,
-      message: "Updating thread updated_at timestamp",
-    });
-
-    const threadResult = await updateThreadUpdatedAtRepository(vakContext, {
-      threadId: writeThreadIdResult.value,
-      updatedAt: postedAt,
-    });
-    if (threadResult.isErr()) {
-      logger.error({
-        operation: "postResponseByThreadId",
-        error: threadResult.error,
-        threadId: threadIdRaw,
-        message: "Failed to update thread timestamp",
-      });
-      return err(threadResult.error);
-    }
-
-    logger.debug({
-      operation: "postResponseByThreadId",
-      threadId: threadIdRaw,
-      message: "Successfully updated thread timestamp",
-    });
-  }
-
-  logger.info({
-    operation: "postResponseByThreadId",
-    threadId: threadIdRaw,
-    responseId: response.value.id.val,
-    message: "Successfully created response",
-  });
-
-  return ok({
-    threadId,
-    responseNumber,
-  });
+  return persistReply(vakContext, response.value);
 };

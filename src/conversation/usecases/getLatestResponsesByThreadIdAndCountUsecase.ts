@@ -38,6 +38,10 @@ export const getLatestResponsesByThreadIdAndCountUsecase = async (
     return err(threadIdResult.error);
   }
 
+  if (!Number.isSafeInteger(countRaw) || countRaw < 1 || countRaw > 1000) {
+    return err(new Error("取得件数は1〜1000件で指定してください"));
+  }
+
   // Countを検証
   logger.debug({
     operation: "getLatestResponseByThreadIdAndCount",

@@ -10,8 +10,7 @@ import { createWriteResponse } from "../domain/write/WriteResponse";
 import { createWriteResponseContent } from "../domain/write/WriteResponseContent";
 import { createWriteThread } from "../domain/write/WriteThread";
 import { createWriteThreadTitle } from "../domain/write/WriteThreadTitle";
-import { createResponseByThreadIdRepository } from "../repositories/createResponseByThreadIdRepository";
-import { createThreadRepository } from "../repositories/createThreadRepository";
+import { persistNewThread } from "../repositories/persistConversation";
 
 import type { VakContext } from "../../shared/types/VakContext";
 
@@ -62,7 +61,6 @@ export const postThreadUsecase = async (
   // ユーザ名を生成
   logger.debug({
     operation: "postThread",
-    authorName: authorNameRaw,
     message: "Processing author name",
   });
 
@@ -86,13 +84,13 @@ export const postThreadUsecase = async (
         return err(nanashiNameResult.error);
       }
       return ok(nanashiNameResult.value.val);
-    }
+    },
+    vakContext.identitySecret
   );
   if (authorNameResult.isErr()) {
     logger.error({
       operation: "postThread",
       error: authorNameResult.error,
-      authorName: authorNameRaw,
       message: "Invalid author name format",
     });
     return err(authorNameResult.error);
@@ -101,7 +99,6 @@ export const postThreadUsecase = async (
   // メール生成
   logger.debug({
     operation: "postThread",
-    mail: mailRaw,
     message: "Validating mail address",
   });
 
@@ -110,7 +107,6 @@ export const postThreadUsecase = async (
     logger.error({
       operation: "postThread",
       error: mailResult.error,
-      mail: mailRaw,
       message: "Invalid mail format",
     });
     return err(mailResult.error);
@@ -162,7 +158,7 @@ export const postThreadUsecase = async (
     message: "Generating hash ID",
   });
 
-  const hashId = generateWriteHashId(ipAddressRaw, postedAt.val);
+  const hashId = generateWriteHashId(ipAddressRaw, postedAt.val, vakContext.identitySecret);
   if (hashId.isErr()) {
     logger.error({
       operation: "postThread",
@@ -220,53 +216,5 @@ export const postThreadUsecase = async (
     return err(response.error);
   }
 
-  // 最後に永続化
-  // 先にレスを作成したほうが安全側に倒せそう
-  logger.debug({
-    operation: "postThread",
-    threadId: thread.value.id.val,
-    message: "Persisting response to database",
-  });
-
-  const responseResult = await createResponseByThreadIdRepository(
-    vakContext,
-    response.value
-  );
-  if (responseResult.isErr()) {
-    logger.error({
-      operation: "postThread",
-      error: responseResult.error,
-      threadId: thread.value.id.val,
-      message: "Failed to persist response to database",
-    });
-    return err(responseResult.error);
-  }
-
-  logger.debug({
-    operation: "postThread",
-    threadId: thread.value.id.val,
-    threadTitle: threadTitleRaw,
-    message: "Persisting thread to database",
-  });
-
-  const threadResult = await createThreadRepository(vakContext, thread.value);
-  if (threadResult.isErr()) {
-    logger.error({
-      operation: "postThread",
-      error: threadResult.error,
-      threadId: thread.value.id.val,
-      message: "Failed to persist thread to database",
-    });
-    return err(threadResult.error);
-  }
-
-  logger.info({
-    operation: "postThread",
-    threadId: thread.value.id.val,
-    threadTitle: threadTitleRaw,
-    responseId: response.value.id.val,
-    message: "Successfully created thread with first response",
-  });
-
-  return ok(threadResult.value);
+  return persistNewThread(vakContext, thread.value, response.value);
 };

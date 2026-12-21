@@ -1,41 +1,16 @@
-import crypto from "crypto";
+import { createHmac } from "node:crypto";
 
-import { ok, err, type Result } from "neverthrow";
+import { err, ok, type Result } from "neverthrow";
 
 import { ValidationError } from "../../../shared/types/Error";
 
-// ハッシュID
-export type WriteHashId = {
-  readonly _type: "WriteHashId";
-  readonly val: string;
+export type WriteHashId = { readonly _type: "WriteHashId"; readonly val: string };
+export const generateWriteHashId = (ip: string, date: Date, secret?: string): Result<WriteHashId, ValidationError> => {
+  if (!ip || !secret || new TextEncoder().encode(secret).length < 32 || !Number.isFinite(date.getTime()))
+    return err(new ValidationError("投稿者識別子を生成できませんでした"));
+  const day = date.toISOString().slice(0, 10);
+  const hash = createHmac("sha256", secret).update("poster-v1\0").update(day).update("\0").update(ip).digest("base64");
+  return ok({ _type: "WriteHashId", val: hash.slice(0, 8) });
 };
-
-// ipAddressが文字列なのは妥協
-export const generateWriteHashId = (
-  // そんなに必要な値という訳ではないので値オブジェクトを使わずにstringで
-  ipAddress: string,
-  date: Date
-): Result<WriteHashId, ValidationError> => {
-  try {
-    const hash = crypto
-      .createHash("md5")
-      .update(ipAddress)
-      .update(date.toDateString())
-      .digest("base64");
-    return ok({ _type: "WriteHashId", val: hash.substring(0, 8) });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return err(
-      new ValidationError(`ハッシュIDの生成に失敗しました: ${message}`)
-    );
-  }
-};
-
-export const createWriteHashId = (
-  value: string
-): Result<WriteHashId, ValidationError> => {
-  if (value.length !== 8) {
-    return err(new ValidationError("ハッシュIDは8文字です"));
-  }
-  return ok({ _type: "WriteHashId", val: value });
-};
+export const createWriteHashId = (value: string): Result<WriteHashId, ValidationError> =>
+  value.length === 8 ? ok({ _type: "WriteHashId", val: value }) : err(new ValidationError("ハッシュIDは8文字です"));

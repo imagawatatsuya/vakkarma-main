@@ -1,7 +1,7 @@
 import { ok, err } from "neverthrow";
 import { Result } from "neverthrow";
 
-import { DatabaseError, DataNotFoundError } from "../../shared/types/Error";
+import { DatabaseError, DataNotFoundError, ValidationError } from "../../shared/types/Error";
 import { createReadAuthorName } from "../domain/read/ReadAuthorName";
 import { createReadHashId } from "../domain/read/ReadHashId";
 import { createReadMail } from "../domain/read/ReadMail";
@@ -20,7 +20,6 @@ import {
   type ReadThreadWithResponses,
 } from "../domain/read/ReadThreadWithResponses";
 
-import type { ValidationError } from "../../shared/types/Error";
 import type { VakContext } from "../../shared/types/VakContext";
 import type { WriteResponseNumber } from "../domain/write/WriteResponseNumber";
 import type { WriteThreadId } from "../domain/write/WriteThreadId";
@@ -100,8 +99,10 @@ export const getResponseByThreadIdAndResNumRangeRepository = async (
     FROM selected AS s
     JOIN resp_count AS rc ON rc.thread_id = s.thread_id
     ORDER BY s.response_number ASC
+    LIMIT 1001
     `;
 
+    if (result.length > 1000) return err(new ValidationError("取得範囲は1000件以内にしてください"));
     if (!result || result.length === 0) {
       logger.info({
         operation: "getResponseByThreadIdAndResNumRange",

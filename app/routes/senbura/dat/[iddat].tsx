@@ -12,7 +12,7 @@ export default createRoute(async (c) => {
   }
 
   // [id].dat という形で渡される
-  const idAat = c.req.param("iddat");
+  const idAat = c.req.param("iddat") ?? "";
 
   // 分割する
   const id = idAat.split(".")[0];
@@ -26,7 +26,7 @@ export default createRoute(async (c) => {
   );
   if (responsesResult.isErr()) {
     return convertShiftJis(
-      `エラーが発生しました: ${responsesResult.error.message}`
+      `エラーが発生しました: ${"処理を完了できませんでした。"}`
     );
   }
 

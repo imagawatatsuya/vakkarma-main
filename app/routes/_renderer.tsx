@@ -14,7 +14,7 @@ export default jsxRenderer(async ({ children }) => {
   });
 
   if (configResult.isErr()) {
-    console.error(configResult.error.message);
+    console.error("Board configuration unavailable");
     return <ErrorMessage error={configResult.error} />;
   }
 

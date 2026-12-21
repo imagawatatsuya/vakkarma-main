@@ -4,6 +4,7 @@ import iconv from "iconv-lite";
 
 import { postResponseByThreadEpochIdUsecase } from "../../../src/conversation/usecases/postResponseByThreadEpochIdUsecase";
 import { postThreadUsecase } from "../../../src/conversation/usecases/postThreadUsecase";
+import { getIdentitySecret } from "../../security/identity";
 import { convertShiftJis } from "../../utils/convertShiftJis";
 import { getIpAddress } from "../../utils/getIpAddress";
 
@@ -19,7 +20,7 @@ const responseBody = `
   </body>
 </html>`;
 
-const responseBodyShiftJis = iconv.encode(responseBody, "Shift_JIS");
+const responseBodyShiftJis = new Uint8Array(iconv.encode(responseBody, "Shift_JIS"));
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export const POST = createRoute(async (c) => {
@@ -76,7 +77,7 @@ export const POST = createRoute(async (c) => {
   // subjectがある場合→新規スレッド作成
   if (subject) {
     const result = await postThreadUsecase(
-      { sql, logger },
+      { sql, logger, identitySecret: getIdentitySecret(c) },
       {
         threadTitleRaw: subject,
         authorNameRaw: name,
@@ -86,7 +87,7 @@ export const POST = createRoute(async (c) => {
       }
     );
     if (result.isErr()) {
-      return convertShiftJis(`エラーが発生しました: ${result.error.message}`);
+      return convertShiftJis("処理を完了できませんでした。");
     }
 
     // 成功した場合は書き込み完了画面を表示
@@ -96,7 +97,7 @@ export const POST = createRoute(async (c) => {
     // keyがある場合→レスポンス追加
   } else if (key) {
     const result = await postResponseByThreadEpochIdUsecase(
-      { sql, logger },
+      { sql, logger, identitySecret: getIdentitySecret(c) },
       {
         threadEpochIdRaw: key,
         authorNameRaw: name,
@@ -106,7 +107,7 @@ export const POST = createRoute(async (c) => {
       }
     );
     if (result.isErr()) {
-      return convertShiftJis(`エラーが発生しました: ${result.error.message}`);
+      return convertShiftJis("処理を完了できませんでした。");
     }
 
     return new Response(responseBodyShiftJis, {

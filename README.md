@@ -23,124 +23,53 @@ VakKarma は、2 ちゃんねる風のスレッドフロート型 BBS です。
 
 ## インストール
 
-### 本番環境 (Cloudflare Workers)
+### ローカルで試す
 
-当システムは Cloudflare Workers にデプロイすることができます。
-
-まず依存関係をインストールします。
+Node.js 22.13以降、pnpm 10.7.1、Dockerを用意します。依存関係を固定してインストールします。
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
-必要となるデータベースを用意します。ここでは Neon を利用しますが、PostgreSQL 互換のデータベースであれば何でも構いません。
-[この](https://neon.tech/docs/get-started-with-neon/signing-up)ガイドに従って、Neon のアカウントを作成し、データベースを作成してください。その際、データベースへの接続情報を取得する必要があります。
+Windowsでは `Copy-Item .env.example .env` を実行します。macOS/Linuxでは `cp .env.example .env` を使います。
+`.env` のデータベース情報を設定し、`JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET` に独立した乱数を設定します。
+乱数は `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` で生成できます。秘密値をGitに登録しないでください。
 
-```bash
-postgrest://username:password@hostname:port/database
-```
-
-次に、dbmate を用いてデータベースのマイグレーションを行います。dbmate は、データベースのスキーマを管理するためのツールです。
-
-```bash
-pnpm dbmate up --url (取得した接続情報)
-```
-
-Cloudflare Workers のアカウントを作成してください。[こちら](https://dash.cloudflare.com/sign-up)からアカウントを作成できます。すでに存在する場合は、ログインしてください。
-
-デプロイを行ないます。内部で wrangler を使用しています。
-
-```bash
-pnpm run deploy:workers
-```
-
-デプロイが完了すると、デプロイされた URL が表示されます。
-
-最後に、データベース接続情報・JWT のシークレットを環境変数として設定します。
-
-```bash
-pnpm wrangler secret put DATABASE_URL
-pnpm wrangler secret put JWT_SECRET_KEY
-```
-
-それぞれの内容を受け付けるプロンプトが表示されるので、入力してください。正常に設定されると、再度デプロイされます。
-
-完了後、デプロイされた URL にアクセスできるようになります。
-
-### 本番環境 (ローカル環境・Docker)
-
-Docker における本番環境では、以下のコンテナが起動します。
-
-| サービス   | 概要                              |
-| ---------- | --------------------------------- |
-| Traefik    | リバースプロキシ                  |
-| PostgreSQL | データベース                      |
-| Bun        | アプリケーションサーバ (VakKarma) |
-| DBMate     | マイグレーションツール            |
-
-`.env`ファイルを編集してください。
-
-```bash
-# 本番用の環境変数
-TRUSTED_PROXY_ID=proxy1
-POSTGRES_USER=myuser
-POSTGRES_PASSWORD=mypassword
-POSTGRES_DB=myapp
-JWT_SECRET_KEY=secret
-```
-
-- `TRUSTED_PROXY_ID`: リバースプロキシの識別子。ユーザに推測されないように設定してください。
-- `POSTGRES_USER`: データベースのユーザ名
-- `POSTGRES_PASSWORD`: データベースのパスワード
-- `POSTGRES_DB`: データベース名
-- `JWT_SECRET_KEY`: JWT の秘密鍵。ユーザに推測されないように設定してください。
-
-次に、Docker の有効な環境で以下のコマンドを実行してください。
-
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
-
-アプリケーションは 80 ポートで起動します。
-データベースへのマイグレーションは自動で行われます。
-
-### 開発環境
-
-開発環境では、データベースのみを Docker で起動します。
-アプリケーション自体は Vite で起動します。
-
-`.env`ファイルを編集してください。
-
-```bash
-# 開発環境用の環境変数
-VITE_POSTGRES_USER=postgres
-VITE_POSTGRES_PASSWORD=postgres
-VITE_POSTGRES_DB=vakkarma-1
-VITE_JWT_SECRET_KEY=secret
-```
-
-- `VITE_POSTGRES_USER`: データベースのユーザ名
-- `VITE_POSTGRES_PASSWORD`: データベースのパスワード
-- `VITE_POSTGRES_DB`: データベース名
-- `VITE_JWT_SECRET_KEY`: JWT の秘密鍵。ユーザに推測されないように設定してください。
-
-次に、以下のコマンドを実行してください。
+ローカルDBを起動してマイグレーションを実行します。
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
+pnpm run migrateup
+pnpm run admin:password
+pnpm run dev
 ```
 
-アプリケーションを起動するには、以下のコマンドを実行してください。
+`admin:password` はパスワードを画面に表示せずに設定します。12文字以上、UTF-8で72バイト以内にしてください。
+起動後は表示されたローカルURLを開きます。開発サーバーはループバックだけで待ち受けます。
+
+### Cloudflare Workers
+
+1. PostgreSQLを用意し、マイグレーション用の接続先で `pnpm run migrateup` を実行します。既存DBの場合はバックアップを先に確認します。
+2. `pnpm run admin:password` で管理者パスワードを設定します。接続先を確認して実行してください。
+3. Workerの接続ロールを用意し、Wranglerで `DATABASE_URL`、`JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET`、`APP_ORIGIN` を設定します。
+4. `pnpm run build:workers` で検証し、ステージングで投稿と管理者操作を確認してから `pnpm run deploy:workers` を実行します。
+
+各秘密値は `pnpm exec wrangler secret put 変数名` で入力できます。接続先にはTLS証明書を検証できるホスト名を使います。
+本番移行、Supabaseの公開権限、切り戻しの詳細は [運用手順](./docs/security-operations.md) を参照してください。
+
+### Docker Compose
+
+`docker-compose.prod.yml` はホストの `127.0.0.1:80` に公開します。外部公開にはHTTPSを終端する信頼済みのリバースプロキシを別途用意してください。
+`.env` に `POSTGRES_USER`、`POSTGRES_PASSWORD`、`POSTGRES_DB`、`TRUSTED_PROXY_ID`、`DOCKER_DATABASE_URL`、`APP_ORIGIN` と上記3種類の秘密値を設定します。`APP_ORIGIN` はブラウザーで開くHTTPSのオリジンを指定します。
+`DOCKER_DATABASE_URL` のパスワードはURL用にエンコードしてください。内部DB接続はComposeネットワーク内の平文通信を明示的に許可しています。
 
 ```bash
-pnpm install # 依存関係のインストール
-sudo pnpm run dev # 開発サーバーの起動
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml run --rm --no-deps -it --entrypoint bun app /dist/scripts/set-admin-password.mjs
 ```
 
-Vite が 80 ポートで起動します。
-管理者権限が必要な場合は、`sudo`を付けてください。
-
-なお、他のポートで動作させる場合や一般公開が必要ない場合は、`vite.config.ts`を編集してください。
+リバースプロキシから実際のクライアントIPが正しく伝わることを確認してください。
+パスワード初期値が無効な環境では設定完了まで管理者ログインできません。
 
 ## 使い方
 
@@ -167,7 +96,7 @@ UI はゼロちゃんねるプラスのものに準拠しています。
 
 `/admin`にアクセスすると、管理者画面にアクセスできます。
 ログイン していない状態では、`/login/admin`にリダイレクトされます。ここでパスワードを入力すると、管理者画面にアクセスできます。
-パスワードはデフォルトで`password`です。
+管理者パスワードは導入時に設定してください。
 
 掲示板の名称やローカルルール、名無しの名前を変更できます。
 
@@ -177,7 +106,7 @@ UI はゼロちゃんねるプラスのものに準拠しています。
 
 ![パスワード変更画面](./readme/screenshot8.png)
 
-デフォルトのパスワードから変更することを強く推奨します。
+パスワード変更後は再ログインが必要です。
 
 ## その他関連情報
 

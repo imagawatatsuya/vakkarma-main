@@ -7,7 +7,7 @@ const handler: NotFoundHandler = (c) => {
       <p className="text-gray-700">存在しないページのようです。</p>
       <p className="text-gray-700">URLを確認してください。</p>
       <a
-        href="javascript:history.back()"
+        href="/"
         className="text-blue-500 hover:underline mt-4"
       >
         戻る

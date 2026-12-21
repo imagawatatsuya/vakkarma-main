@@ -1,34 +1,11 @@
-import safeql from "@ts-safeql/eslint-plugin/config";
-import dotenv from "dotenv"; // dotenv をインポート
 import importPlugin from "eslint-plugin-import-x";
 import unusedImports from "eslint-plugin-unused-imports"; // eslint-plugin-unused-imports をインポート
 import tseslint from "typescript-eslint";
 
-dotenv.config(); // dotenv を読み込む
-const enableSafeQL = process.env.DISABLE_SAFEQL !== "true";
-const databaseUrl = `postgresql://${process.env.VITE_POSTGRES_USER}:${process.env.VITE_POSTGRES_PASSWORD}@localhost:5432/${process.env.VITE_POSTGRES_DB}?sslmode=disable`;
-
-export default tseslint.config(
+export default [
+  { ignores: ["dist/", "build/", "out/", "coverage/", "*.min.js", "generated/", "*.generated.ts", "webpack.config.js", "babel.config.js", "*.test.js", "*.spec.js", "__tests__/", "src/legacy-code.js", "config/*", "!config/important.js", "*.d.ts"] },
   ...tseslint.configs.recommended,
   {
-    ignores: [
-      "dist/",
-      "build/",
-      "out/",
-      "coverage/",
-      "*.min.js",
-      "generated/",
-      "*.generated.ts",
-      "webpack.config.js",
-      "babel.config.js",
-      "*.test.js",
-      "*.spec.js",
-      "__tests__/",
-      "src/legacy-code.js",
-      "config/*",
-      "!config/important.js",
-      "*.d.ts",
-    ],
     plugins: {
       import: importPlugin,
       "unused-imports": unusedImports, // unused-imports プラグインを追加
@@ -108,13 +85,4 @@ export default tseslint.config(
       },
     },
   },
-  // SafeQL 設定を環境変数で制御するように追加
-  ...(enableSafeQL
-    ? [
-        safeql.configs.connections({
-          databaseUrl: databaseUrl,
-          targets: [{ tag: "sql", transform: "{type}[]" }],
-        }),
-      ]
-    : [])
-);
+];
