@@ -35,6 +35,8 @@ Supabase の公式手順では、ロール、スキーマ、データを分け�
 
 本番では `preview_urls=false` を設定します。旧バージョンの公開URLから古い認証処理が呼び出されることを防ぎます。
 
+静的アセットは public/.assetsignore で ssets、onts、avicon.svg のみに限定します。ビルド後に /index.js と /.vite/manifest.json が公開されていないことを確認してください。
+
 Cloudflare の設定後は Hyperdrive の TLS モード、CA、キャッシュ無効を管理画面で確認してください。設定 ID は秘密値ではありません。ステージングと本番で異なる ID を使います。ローカルの Wrangler では `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` に合成テスト用の接続先を一時設定できます。この検証では Hyperdrive 自体の TLS とキャッシュは確認できません。
 
 [Hyperdrive の TLS 設定](https://developers.cloudflare.com/hyperdrive/configuration/tls-ssl-certificates-for-hyperdrive/)と[キャッシュ設定](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/)を参照してください。
