@@ -13,7 +13,8 @@
     "test": "vitest run",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:staging": "node scripts/staging-smoke.mjs",
-    "admin:password": "node --env-file-if-exists=.env scripts/set-admin-password.mjs"
+    "admin:password": "node --env-file-if-exists=.env scripts/set-admin-password.mjs",
+    "deploy:workers": "pnpm run build:workers && wrangler deploy"
   },
   "private": true,
   "dependencies": {
