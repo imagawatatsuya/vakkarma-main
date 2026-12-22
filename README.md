@@ -10,6 +10,8 @@
 VakKarma は、2 ちゃんねる風のスレッドフロート型 BBS です。  
 ゼロちゃんねるプラスを参考に開発されました。
 
+[掲示板データのバックアップと復元](#掲示板データのバックアップと復元) へ進む
+
 ### 主な特徴
 
 - [ゼロちゃんねるプラス](https://ja.osdn.net/projects/zerochplus/)に似た UI
@@ -70,6 +72,112 @@ docker compose -f docker-compose.prod.yml run --rm --no-deps -it --entrypoint bu
 
 リバースプロキシから実際のクライアントIPが正しく伝わることを確認してください。
 パスワード初期値が無効な環境では設定完了まで管理者ログインできません。
+
+## 掲示板データのバックアップと復元
+
+**投稿や設定を失ったときは、まず別の空の DB に復元します。** 稼働中の DB は残してください。バックアップを取った後の投稿や設定変更は、そのファイルからは戻せません。
+
+- **これから保存する方**は手順 1 から進めます。DB の移行前や更新前にも保存してください。
+- **すでに `.dump` がある方**は手順 2 から進めます。
+- **`public-schema.dump.pgp` がある方**は末尾の「暗号化済みバックアップを確認する」を参照してください。
+
+以下は Supabase 上の VakKarma 専用 DB を Windows の PowerShell 7 から扱う例です。スレッド、レス、掲示板設定、移行履歴を含む `public` と、投稿制限用の `app_security` を保存します。制限カウンターの中身は除外します。同じスキーマ内の別アプリのデータも対象になります。
+
+Supabase の Auth、Storage、Vault、DB ロール自体、Cloudflare の秘密値は含みません。接続情報や鍵は別途、安全な場所に保管してください。
+
+### 1. バックアップを作る
+
+1. PostgreSQL のコマンドラインツールを用意します。`pg_dump --version` で接続元 DB と同じメジャーバージョンを確認してください。以下は PostgreSQL 17 の例です。
+2. Supabase の対象プロジェクトで **Connect** を開き、Direct connection の Host、Port、User、Database を確認します。IPv6 で接続できないときは **Session pooler** の 5432 番を使います。User もその画面の値に合わせます。
+3. Database Settings から公式 CA 証明書を保存します。保存先には Git 管理外の、本人だけが読める暗号化ドライブ上のフォルダーを用意します。**ダンプ自体は暗号化されません。** メール欄や管理者パスワードのハッシュが含まれます。
+4. 次のコマンドを実行します。件数確認と保存で 2 回、DB 所有者のパスワードを入力します。掲示板の管理者パスワードや Supabase の公開キーは使えません。
+
+```powershell
+$folder = Read-Host '保存先フォルダーのフルパス'
+$dump = Join-Path $folder ("vakkarma-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+if (Test-Path -LiteralPath $dump) { throw '同名のファイルがあります' }
+$source = "host=$(Read-Host 'Host') port=5432 user=$(Read-Host 'User') dbname=$(Read-Host 'Database') sslmode=verify-full"
+$ca = Read-Host 'CA 証明書のフルパス'
+$oldCa = $env:PGSSLROOTCERT
+try {
+    $env:PGSSLROOTCERT = (Resolve-Path -LiteralPath $ca -ErrorAction Stop).Path
+    psql -X -W -d $source -v ON_ERROR_STOP=1 -c 'SELECT (SELECT count(*) FROM public.threads) AS threads, (SELECT count(*) FROM public.responses) AS responses, (SELECT count(*) FROM public.config) AS config;'
+    if ($LASTEXITCODE -ne 0) { throw '保存元の確認に失敗しました' }
+    pg_dump -W -d $source -Fc -n public -n app_security --exclude-table-data=app_security.rate_limits -f $dump
+    if ($LASTEXITCODE -ne 0) { throw '保存失敗。途中のファイルは使用しないでください' }
+    pg_restore --list $dump | Select-String 'TABLE DATA public (threads|responses|config|schema_migrations) '
+    if ($LASTEXITCODE -ne 0) { throw 'バックアップの目録を読めません' }
+    Get-FileHash -Algorithm SHA256 -LiteralPath $dump | Format-List
+} finally {
+    $env:PGSSLROOTCERT = $oldCa
+}
+```
+
+4 つの表名とファイルの保存先が表示されたら、表示された件数、日時と SHA256 の値を記録します。ファイルは別の暗号化媒体にもコピーしてください。目録が読めても復元できるとは限らないので、初回は次の手順まで試します。件数の確認と保存の間に投稿があると、その分だけ件数が変わります。
+
+### 2. 別の空の DB に復元する
+
+次の例では、手元の **隔離した PostgreSQL 17** を使います。ローカル専用のサーバーを起動し、接続先が `127.0.0.1:5432` であることを確認してください。本番への転送ポートや共有サーバーは使いません。復元には自分で作成した信頼できるファイルだけを使います。
+
+```powershell
+$dump = Read-Host '復元する .dump ファイルのフルパス'
+Get-FileHash -Algorithm SHA256 -LiteralPath $dump -ErrorAction Stop | Format-List
+```
+
+保存時の SHA256 と一致したら、同じ PowerShell で続けます。以下で求められるのは手元の PostgreSQL のパスワードです。RLS ポリシーの参照先として、初期状態のサーバーにログイン不可のロールを作ります。ロール作成は最初の 1 回だけです。
+
+```powershell
+$local = @('-h', '127.0.0.1', '-p', '5432', '-U', 'postgres')
+psql @local -X -d postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE vakkarma_app NOLOGIN;'
+if ($LASTEXITCODE -ne 0) { throw 'ロールの状態を確認してください' }
+```
+
+次のブロックは必ず先頭からまとめて実行します。新規 DB に最初からある空の `public` を取り除き、バックアップの定義で作り直します。**既存の DB で `DROP SCHEMA` を実行しないでください。**テーブル定義も戻るので、先にマイグレーションを実行する必要はありません。
+
+```powershell
+$local = @('-h', '127.0.0.1', '-p', '5432', '-U', 'postgres')
+$target = 'vakkarma_restore_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
+createdb @local -T template0 $target
+if ($LASTEXITCODE -ne 0) { throw '空の DB を作成できませんでした' }
+psql @local -X -d $target -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public;'
+if ($LASTEXITCODE -ne 0) { throw '初期スキーマが空か確認してください' }
+pg_restore @local -d $target --single-transaction --no-owner --no-privileges $dump
+if ($LASTEXITCODE -ne 0) { throw '復元失敗。エラーを確認してください' }
+Write-Output "復元先は $target です"
+```
+
+### 3. 復元結果を確認する
+
+同じ PowerShell で実行します。投稿本文やパスワードは表示しません。
+
+```powershell
+psql @local -X -d $target -v ON_ERROR_STOP=1 -c @'
+SELECT
+  (SELECT count(*) FROM public.threads) AS threads,
+  (SELECT count(*) FROM public.responses) AS responses,
+  (SELECT count(*) FROM public.config) AS config,
+  (SELECT count(*) FROM public.responses r
+   LEFT JOIN public.threads t ON t.id = r.thread_id
+   WHERE t.id IS NULL) AS orphans;
+SELECT version FROM public.schema_migrations ORDER BY version;
+SELECT count(*) AS rate_limits FROM app_security.rate_limits;
+'@
+if ($LASTEXITCODE -ne 0) { throw '復元結果を確認できませんでした' }
+```
+
+スレッド数とレス数を保存時の記録と照合します。通常は設定が 1 件、親スレッドのないレス（`orphans`）が 0 件、制限カウンターが 0 件です。件数や移行履歴に食い違いがあれば、切り替えを止めて保存日時と接続先を確認してください。
+
+**ここまでで手元にデータが戻ります。本番は切り替わりません。** この例は所有者とアクセス権の再現を省いています。公開前に [運用手順](./docs/security-operations.md) に沿って専用ロール、表・列の権限、RLS、外部キーを確認します。既存のポリシーや制約を重複作成しないでください。書き込みを止めて最終差分を確認し、復旧先で閲覧・投稿・管理者ログインと保守ツールの読み取りを確認してから、Worker の接続先を切り替えます。
+
+### 暗号化済みバックアップを確認する
+
+`public-schema.dump.pgp` と `restore-pgdump-memory.mjs` が一緒に保管されている場合に限り、保存時と同じ Windows ユーザーで、保管フォルダーを PowerShell 7 で開いて実行します。付属の Node.js 用依存関係、復号鍵 `private-key.dpapi`、PostgreSQL ツールが必要です。
+
+```powershell
+node .\restore-pgdump-memory.mjs
+```
+
+`restoredInMemory` が `true` なら、復号した `public` のデータをメモリ上に復元できています。終了時に消えるため、永続的な復旧には保管先の手順で復号したファイルが必要です。`.pgp` の拡張子を変更するだけでは復元できません。古い `public` のみの保存分には `app_security` が含まれないため、移行履歴を確認して不足分を補います。
 
 ## 使い方
 
