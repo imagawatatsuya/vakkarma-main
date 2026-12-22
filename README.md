@@ -52,7 +52,7 @@ pnpm run dev
 1. PostgreSQLを用意し、マイグレーション用の接続先で `pnpm run migrateup` を実行します。既存DBの場合はバックアップを先に確認します。
 2. `pnpm run admin:password` で管理者パスワードを設定します。接続先を確認して実行してください。
 3. Workerの接続ロールを用意し、Wranglerで `DATABASE_URL`、`JWT_SECRET_KEY`、`RATE_LIMIT_SECRET`、`IDENTITY_SECRET`、`APP_ORIGIN` を設定します。
-4. `pnpm run build:workers` で検証し、ステージングで投稿と管理者操作を確認してから `pnpm run deploy:workers` を実行します。
+4. `pnpm run build:workers` で検証します。本番は main へのマージ後に Cloudflare Workers Builds が自動配置します。ステージングで投稿と管理者操作を確認し、GitHub Actions と Cloudflare の配置結果を確認してください。
 
 各秘密値は `pnpm exec wrangler secret put 変数名` で入力できます。接続先にはTLS証明書を検証できるホスト名を使います。
 本番移行、Supabaseの公開権限、切り戻しの詳細は [運用手順](./docs/security-operations.md) を参照してください。
@@ -173,3 +173,7 @@ MIT
 ## 開発者
 
 - [calloc134](https://github.com/calloc134)
+
+## 本番デプロイ
+
+main へのマージ後、Cloudflare Workers Builds が自動配置します。同じコミットの GitHub Actions と Cloudflare のビルド結果を確認してください。障害時は Cloudflare の管理画面から確認済みの版へ切り戻します。

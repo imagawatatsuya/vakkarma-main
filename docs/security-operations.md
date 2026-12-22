@@ -89,3 +89,9 @@ pnpm run check:staging --allow-staging-writes
 - 管理者パスワード変更時は12文字以上、UTF-8で72バイト以内を使用します。既存パスワードはログイン時に直ちに変更されません。
 - 同じトリップ鍵でも旧方式と新方式の表示は異なります。切替を利用者に告知してください。鍵は安全に保管し、通常運用では変更しません。
 - ログにはパスワード、秘密鍵、IP、メール、投稿本文を残さないよう運用します。CloudflareとDBのログ保持期間も確認してください。
+
+## DB 全体の復元試験
+
+掲示板の表とポリシーは隔離 DB で復元を確認します。全体バックアップには Supabase 固有の拡張と管理スキーマが含まれます。全体の検証には対応する PostgreSQL バージョンの隔離 Supabase 環境が必要です。通常の PostgreSQL で supabase_vault が見つからない場合は復元を中止してください。
+
+[Supabase のローカル復元手順](https://supabase.com/docs/guides/local-development/restoring-downloaded-backup)に従い、バックアップ形式とバージョンを確認します。復元後は表の件数、外部キー、RLS、ロールと権限を照合します。Storage の実ファイルは別途保管してください。

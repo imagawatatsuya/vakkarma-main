@@ -6,7 +6,6 @@
     "build:workers": "vite build --mode client && vite build --mode workers",
     "build:bun": "vite build --mode client && vite build --mode bun",
     "preview": "wrangler dev",
-    "deploy:workers": "pnpm run build:workers && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "lint": "eslint app src vite.config.ts eslint.config.ts scripts/check-secrets.mjs scripts/set-admin-password.mjs scripts/staging-smoke.mjs scripts/staging-smoke.test.mjs",
     "migrateup": "dbmate up",
@@ -35,7 +34,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
-    "@hono/node-server": "^1.19.20",
+    "@hono/node-server": "^2.1.13",
     "@hono/vite-build": "^1.13.0",
     "@hono/vite-dev-server": "^0.25.3",
     "@tailwindcss/vite": "^4.3.5",
@@ -62,6 +61,10 @@
     "onlyBuiltDependencies": [
       "esbuild",
       "workerd"
-    ]
+    ],
+    "overrides": {
+      "@hono/node-server@^1": "2.1.13",
+      "minimatch@^9": "11.0.20"
+    }
   }
 }
